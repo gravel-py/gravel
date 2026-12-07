@@ -26,11 +26,14 @@ class Gravel:
         self,
         region: str | None = None,
         profile: str | None = None,
+        auto_discover: bool = True,
     ) -> None:
         self._region = region
         self._profile = profile
         self._registry = Registry()
         self._engine = ExecutionEngine(registry=self._registry)
+        if auto_discover:
+            self._registry.discover("gravel.modules")
 
     def discover(self, *packages: str) -> None:
         """Import all modules in *packages* so their ``@module`` decorators register them.

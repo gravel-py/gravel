@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any, Optional
 
 import typer
@@ -11,6 +12,9 @@ from rich.panel import Panel
 from gravel import Gravel, ExecutionResult
 
 
+# Silence noisy loggers that bleeds tracebacks to CLI users
+logging.getLogger("gravel").setLevel(logging.ERROR)
+
 app = typer.Typer(
     name="gravel",
     help="Gravel — A Python-native AWS operations framework.",
@@ -20,18 +24,40 @@ app = typer.Typer(
 console = Console()
 
 
+def _print_json(data: Any) -> None:
+    """Print data as pretty-printed JSON to stdout."""
+    print(json.dumps(data, indent=2, default=str))
+
+
 @app.command(name="list")
 def list_modules(
     ctx: typer.Context,
+    json_output: bool = typer.Option(False, "--json", help="Output as JSON"),
 ) -> None:
     """List all registered modules."""
     g: Gravel = ctx.obj
     modules = g.list_modules()
 
     if not modules:
-        console.print("[yellow]No modules registered.[/yellow]")
-        console.print("Use [bold]gravel run <module>[/bold] to execute a module.")
+        if json_output:
+            console.print("[]")
+        else:
+            console.print("[yellow]No modules registered.[/yellow]")
         raise typer.Exit()
+
+    if json_output:
+        data = [
+            {
+                "name": name,
+                "description": meta.description,
+                "permissions": list(meta.permissions),
+                "tags": list(meta.tags),
+                "params": list(meta.params),
+            }
+            for name, meta in sorted(modules.items())
+        ]
+        _print_json(data)
+        return
 
     table = Table(title="Available Modules")
     table.add_column("Name", style="cyan", no_wrap=True)
@@ -49,20 +75,46 @@ def list_modules(
 def info(
     ctx: typer.Context,
     module_name: str = typer.Argument(..., help="Dotted module name, e.g. ec2.list_instances"),
+    json_output: bool = typer.Option(False, "--json", help="Output as JSON"),
 ) -> None:
     """Show detailed information about a module."""
     g: Gravel = ctx.obj
     meta = g.get_module_info(module_name)
 
     if meta is None:
-        console.print(f"[red]Module '{module_name}' not found.[/red]")
-        console.print("Use [bold]gravel list[/bold] to see available modules.")
+        if json_output:
+            _print_json({"error": f"Module '{module_name}' not found."})
+        else:
+            console.print(f"[red]Module '{module_name}' not found.[/red]")
+            console.print("Use [bold]gravel list[/bold] to see available modules.")
         raise typer.Exit(code=1)
+
+    if json_output:
+        _print_json({
+            "name": meta.name,
+            "description": meta.description,
+            "permissions": list(meta.permissions),
+            "tags": list(meta.tags),
+            "params": list(meta.params),
+        })
+        return
+
+    # Build parameters section
+    params_lines = []
+    for p in meta.params:
+        required = "[red](required)[/red]" if p["required"] else ""
+        default = f" (default: [cyan]{p['default']!r}[/cyan])" if not p["required"] else ""
+        params_lines.append(
+            f"  [bold]{p['name']}[/bold]: [yellow]{p['type']}[/yellow] {required}{default}"
+        )
+    params_text = "\n".join(params_lines) if params_lines else "  [dim]No parameters[/dim]"
 
     console.print(Panel(
         f"[bold]Name:[/bold] {meta.name}\n"
         f"[bold]Description:[/bold] {meta.description}\n"
-        f"[bold]Permissions:[/bold] {', '.join(meta.permissions) if meta.permissions else '—'}",
+        f"[bold]Permissions:[/bold] {', '.join(meta.permissions) if meta.permissions else '—'}\n"
+        f"[bold]Tags:[/bold] {', '.join(meta.tags) if meta.tags else '—'}\n"
+        f"[bold]Parameters:[/bold]\n{params_text}",
         title=f"Module: {meta.name}",
     ))
 
@@ -78,6 +130,7 @@ def run(
     dry_run: bool = typer.Option(False, "--dry-run", help="Simulate execution without making changes"),
     region: Optional[str] = typer.Option(None, "--region", help="AWS region override"),
     profile: Optional[str] = typer.Option(None, "--profile", help="AWS profile override"),
+    json_output: bool = typer.Option(False, "--json", help="Output as JSON"),
 ) -> None:
     """Execute a module."""
     g: Gravel = ctx.obj
@@ -87,17 +140,20 @@ def run(
     if param:
         for p in param:
             if "=" not in p:
-                console.print(f"[red]Invalid parameter format: '{p}'[/red]")
-                console.print("Use [bold]--param key=value[/bold] (e.g. --param state=running)")
+                if json_output:
+                    _print_json({"error": f"Invalid parameter format: '{p}'. Use key=value."})
+                else:
+                    console.print(f"[red]Invalid parameter format: '{p}'[/red]")
+                    console.print("Use [bold]--param key=value[/bold] (e.g. --param state=running)")
                 raise typer.Exit(code=1)
             key, value = p.split("=", 1)
-            # Try to parse as JSON for lists, dicts, numbers, booleans, nulls
             try:
                 params[key] = json.loads(value)
             except (json.JSONDecodeError, ValueError):
                 params[key] = value
 
-    console.print(f"[dim]Executing [bold]{module_name}[/bold]...[/dim]")
+    if not json_output:
+        console.print(f"[dim]Executing [bold]{module_name}[/bold]...[/dim]")
 
     result: ExecutionResult = g.execute(
         module_name,
@@ -107,12 +163,28 @@ def run(
         **params,
     )
 
+    # ── JSON output ──────────────────────────────────────────
+    if json_output:
+        _print_json({
+            "execution_id": result.execution_id,
+            "module_name": result.module_name,
+            "status": result.status,
+            "data": result.data,
+            "error": result.error,
+            "duration_ms": result.duration_ms,
+            "params": result.params,
+            "dry_run": result.dry_run,
+        })
+        if result.status == "error":
+            raise typer.Exit(code=1)
+        return
+
+    # ── Rich output ──────────────────────────────────────────
     if result.status == "error":
         console.print(f"[red]✗ {result.module_name} failed[/red]")
         console.print(f"  [red]Error:[/red] {result.error}")
         raise typer.Exit(code=1)
 
-    # Success — pretty-print the result
     console.print(f"[green]✓ {result.module_name} completed[/green]")
     console.print(f"  [dim]Execution ID:[/dim] {result.execution_id}")
     console.print(f"  [dim]Duration:[/dim] {result.duration_ms:.0f}ms")

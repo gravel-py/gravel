@@ -1,9 +1,11 @@
 from __future__ import annotations
 
-import time
 import logging
+import time
 from dataclasses import dataclass, field
 from typing import Any
+
+from pydantic import ValidationError
 
 from gravel.core._base import Module
 from gravel.core._context import ExecutionContext
@@ -94,6 +96,17 @@ class ExecutionEngine:
                 params=params,
                 dry_run=dry_run,
             )
+        except ValidationError as e:
+            return ExecutionResult(
+                execution_id=ctx.execution_id,
+                module_name=module_name,
+                status="error",
+                data=None,
+                error=f"Invalid parameters: {e}",
+                duration_ms=0.0,
+                params=params,
+                dry_run=dry_run,
+            )
 
         # ── 4. Execute ─────────────────────────────────────────────
         start = time.perf_counter()
@@ -102,7 +115,7 @@ class ExecutionEngine:
             duration_ms = (time.perf_counter() - start) * 1000
         except Exception as e:
             duration_ms = (time.perf_counter() - start) * 1000
-            ctx.logger.exception("Module '%s' failed", module_name)
+            logger.debug("Module '%s' failed", module_name, exc_info=True)
             return ExecutionResult(
                 execution_id=ctx.execution_id,
                 module_name=module_name,

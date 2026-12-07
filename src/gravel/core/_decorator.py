@@ -3,6 +3,9 @@ from __future__ import annotations
 import dataclasses
 from typing import Any
 
+from gravel.core._base import _get_module_params
+
+
 @dataclasses.dataclass(frozen=True)
 class ModuleMeta:
     """Metadata attached to every registered module."""
@@ -10,6 +13,11 @@ class ModuleMeta:
     description: str
     permissions: tuple[str, ...] = ()
     tags: tuple[str, ...] = ()
+    params: tuple[dict[str, Any], ...] = ()
+
+    def get_param_names(self) -> list[str]:
+        """Return a list of parameter names."""
+        return [p["name"] for p in self.params]
 
 
 # Global registry: module_name -> (class, metadata)
@@ -37,11 +45,13 @@ def module(
     """
 
     def decorator(cls: type) -> type:
+        params = tuple(_get_module_params(cls).values())
         meta = ModuleMeta(
             name=name,
             description=description,
             permissions=tuple(permissions or []),
             tags=tuple(tags or []),
+            params=params,
         )
         cls.__gravel_meta__ = meta
         _registry[name] = (cls, meta)
