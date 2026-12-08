@@ -1,41 +1,5 @@
 # Core Framework
 
-> How Gravel works under the hood — the engine, modules, AWS session, and public API.
-
-## Architecture Overview
-
-```
-┌────────────────────────────────────────────────────────┐
-│                    Gravel                                │
-├────────────────────────────────────────────────────────┤
-│  CLI (Typer + Rich)         Python API (Gravel class)   │
-│       │                            │                    │
-│       └──────────┬─────────────────┘                    │
-│                  ▼                                      │
-│       ┌──────────────────┐                              │
-│       │  ExecutionEngine  │                              │
-│       │  - validation     │                              │
-│       │  - error handling │                              │
-│       │  - timing         │                              │
-│       └────────┬─────────┘                              │
-│                ▼                                         │
-│       ┌──────────────────┐                              │
-│       │  Module Registry  │                              │
-│       │  - discover()     │                              │
-│       │  - get()          │                              │
-│       │  - list_modules() │                              │
-│       └────────┬─────────┘                              │
-│                ▼                                         │
-│       ┌──────────────────┐                              │
-│       │   AWSSession     │                              │
-│       │  - client()      │                              │
-│       │  - credential    │                              │
-│       │    resolution    │                              │
-│       └────────┬─────────┘                              │
-│                ▼                                         │
-│           AWS (boto3)                                    │
-└────────────────────────────────────────────────────────┘
-```
 
 ## Files
 
