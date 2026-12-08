@@ -1,0 +1,133 @@
+# Getting Started
+
+## Installation
+
+```bash
+# From source (current)
+cd gravel
+pip install -e .
+
+# Verify it works
+gravel list
+```
+
+## Prerequisites
+
+- Python 3.11+
+- AWS credentials configured (one of):
+  - `aws configure` (recommended)
+  - Environment variables: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`
+  - IAM role (if running on EC2/ECS/Lambda)
+
+## Quick Start
+
+### 1. List available modules
+
+```bash
+gravel list
+```
+
+### 2. Learn about a module
+
+```bash
+gravel info ec2.describe_instances
+```
+
+This shows:
+- Description of what it does
+- Required IAM permissions
+- All parameters with their types and defaults
+
+### 3. Run a read-only module
+
+```bash
+gravel --region ap-south-1 run ec2.describe_instances --param state=running
+```
+
+### 4. Dry-run before making changes
+
+Always dry-run mutating operations first:
+
+```bash
+gravel --region ap-south-1 run ec2.terminate_instances --dry-run --param instance_ids='["i-abc"]'
+```
+
+### 5. Output as JSON
+
+Pipe to `jq` or other tools:
+
+```bash
+gravel --region ap-south-1 run ec2.describe_instances --json | jq '.data.total_count'
+```
+
+### 6. Use the Python API
+
+```python
+from gravel import Gravel
+
+g = Gravel(region="ap-south-1")
+g.discover("gravel.modules")
+
+# Execute a module
+result = g.execute("ec2.describe_instances", state="running")
+
+# Always check status
+if result.status == "success":
+    for inst in result.data["instances"]:
+        print(f"{inst['instance_id']}  {inst['state']:10}  {inst['instance_type']}")
+    print(f"\nTotal: {result.data['total_count']}")
+else:
+    print(f"Error: {result.error}")
+```
+
+## CLI Reference
+
+```bash
+gravel [OPTIONS] COMMAND [ARGS]...
+
+Global options:
+  --region TEXT     Default AWS region
+  --profile TEXT    Default AWS profile
+
+Commands:
+  list              List all registered modules
+  info <module>     Show detailed module information
+  run <module>      Execute a module
+```
+
+### `gravel list`
+
+```bash
+gravel list
+gravel list --json        # JSON output for scripting
+```
+
+### `gravel info`
+
+```bash
+gravel info ec2.describe_instances
+gravel info ec2.describe_instances --json
+```
+
+### `gravel run`
+
+```bash
+gravel run <module_name> [OPTIONS]
+
+Options:
+  -p, --param KEY=VAL    Parameter (can be repeated)
+  --dry-run              Simulate without making changes
+  --region TEXT          AWS region override
+  --profile TEXT         AWS profile override
+  --json                 JSON output
+```
+
+## Credential Resolution
+
+Gravel delegates entirely to boto3's credential chain:
+
+1. **Environment variables** — `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`
+2. **`~/.aws/credentials`** — the `[default]` profile or a named profile
+3. **`~/.aws/config`** — region and credential settings
+4. **IAM role** — if running on EC2, ECS, or Lambda
+5. **SSO** — if configured via `aws configure sso`
