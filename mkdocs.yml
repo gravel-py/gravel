@@ -2,8 +2,8 @@ site_name: Gravel
 site_description: A Python-native AWS operations framework
 site_author: Gravel
 site_url: http://docs.gravel.website/
-repo_url: https://github.com/gravel-py/gravel
-repo_name: gravel-py/gravel
+repo_url: https://github.com/gravelcore/gravel
+repo_name: gravelcore/gravel
 edit_uri: ""
 
 theme:
