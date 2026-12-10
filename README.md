@@ -1,5 +1,5 @@
 <div align="center">
-  <h1>🪨 Gravel</h1>
+  <h1>Gravel</h1>
   <p><strong>A Python-native AWS operations framework</strong></p>
   <p>Turn AWS operational tasks into discoverable, reusable modules —<br>no more ad-hoc boto3 scripts.</p>
   <p>
@@ -15,11 +15,20 @@
 
 ## 📦 Installation
 
+Gravel is not yet published in PyPI index. To use gravel:
 ```bash
-pip install gravel
+#clone the repo
+$ git clone https://github.com/gravelcore/gravel.git
+$ cd gravel/
+
+#Initiate a virtual env
+$ python3 -m venv .venv && source .venv/bin/activate 
+
+#Install in development mode
+$ pip install -e .
 ```
 
-**Prerequisites:** Python 3.11+ and AWS credentials configured via `aws configure`, environment variables, or IAM role.
+**Prerequisites:** Python 3.11+ and AWS credentials configured.
 
 ---
 
@@ -78,20 +87,20 @@ else:
 
 | Feature | Description |
 |---|---|
-| **🔍 Discoverable** | `gravel list` shows every available operation. `gravel info` shows parameters, types, defaults, and required IAM permissions. |
-| **✅ Validated** | Parameters are type-checked via Pydantic at the module boundary. Wrong types produce clean, structured errors. |
-| **📦 Structured results** | Every execution returns an `ExecutionResult` with `status`, `data`, `error`, `duration_ms`, and `execution_id`. Never an unhandled exception. |
-| **🛡️ Clean errors** | No tracebacks leak to the user. The engine catches everything and returns a structured error message. |
-| **📋 Audit trail** | Every execution gets a unique ID (`grv-...`). Module name, parameters, and duration are logged automatically. |
-| **🚦 Dry-run support** | Every mutating module supports `--dry-run`. See what would happen before making changes. |
-| **📄 JSON output** | All commands support `--json` for scripting and piping to tools like `jq`. |
-| **🖥️ CLI + Python API** | Same engine, two interfaces. Use the CLI for quick tasks, the Python API for scripting and automation. |
-| **🧩 Extensible** | Write custom modules with the `@module` decorator. Share them via `pip install`. |
-| **🔐 One credential path** | Set region and profile once. Every module uses the same AWS session. |
+| **Discoverable** | `gravel list` shows every available operation. `gravel info` shows parameters, types, defaults, and required IAM permissions. |
+| **Validated** | Parameters are type-checked via Pydantic at the module boundary. Wrong types produce clean, structured errors. |
+| **Structured results** | Every execution returns an `ExecutionResult` with `status`, `data`, `error`, `duration_ms`, and `execution_id`. Never an unhandled exception. |
+| **Clean errors** | No tracebacks leak to the user. The engine catches everything and returns a structured error message. |
+| **Audit trail** | Every execution gets a unique ID (`grv-...`). Module name, parameters, and duration are logged automatically. |
+| **Dry-run support** | Every mutating module supports `--dry-run`. See what would happen before making changes. |
+| **JSON output** | All commands support `--json` for scripting and piping to tools like `jq`. |
+| **CLI + Python API** | Same engine, two interfaces. Use the CLI for quick tasks, the Python API for scripting and automation. |
+| **Extensible** | Write custom modules with the `@module` decorator. Share them via `pip install`. |
+| **One credential path** | Set region and profile once. Every module uses the same AWS session. |
 
 ---
 
-## 📚 Available Modules
+## Available Modules
 
 ### EC2 (27 modules)
 
@@ -131,7 +140,7 @@ else:
 
 ---
 
-## 🧩 Writing Custom Modules
+## Writing Custom Modules
 
 Creating a custom AWS operation is three steps:
 
@@ -219,7 +228,7 @@ print(result.data["has_match"])  # True or False
 
 ---
 
-## ⚙️ CLI Reference
+## CLI Reference
 
 ```bash
 gravel [OPTIONS] COMMAND [ARGS]...
@@ -263,7 +272,7 @@ Options:
 
 ---
 
-## 🔐 Credential Resolution
+## Credential Resolution
 
 Gravel delegates entirely to boto3's credential chain:
 
@@ -275,21 +284,7 @@ Gravel delegates entirely to boto3's credential chain:
 
 ---
 
-## 🤝 Contributing
 
-Contributions are welcome! Here's how to get started:
-
-```bash
-# Clone the repository
-git clone https://github.com/gravelcore/gravel.git
-cd gravel
-
-# Install in development mode
-pip install -e .
-
-# Run tests
-pytest
-```
 
 ### Adding a new module
 
@@ -300,6 +295,6 @@ pytest
 
 ---
 
-## 📄 License
+## License
 
-[MIT](LICENSE) — see the [LICENSE](LICENSE) file for details.
+MIT — see the [LICENSE](LICENSE) file for details.
