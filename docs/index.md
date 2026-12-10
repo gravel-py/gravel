@@ -1,13 +1,13 @@
 # Gravel
 
 > **A Python-native AWS operations framework.**  
-> Turn AWS operational tasks into discoverable, reusable modules — no more ad-hoc boto3 scripts.
+> Turn AWS operational tasks into discoverable, reusable modules
 
 ---
 
 ## What is Gravel?
 
-Gravel is a Python framework for AWS operational tasks — inspecting, listing, auditing, reporting, and managing cloud resources. Every operation is a single Python class with a `@module` decorator. The framework handles **validation, error handling, logging, credentials, and output formatting** — you write only the business logic.
+Gravel is a Python framework for AWS operational tasks — inspecting, listing, auditing, reporting, and managing cloud resources. Every operation is a single Python class with a `@module` decorator. The framework handles **validation, error handling, logging, credentials, and output formatting** 
 
 ```python
 from gravel import Gravel
@@ -44,7 +44,7 @@ Every developer who works with AWS has written the same scripts over and over:
 - Logging
 - Output formatting
 
-These scripts are **not reusable, not discoverable, not shareable, and not consistent.** Gravel fixes this by providing a single framework where every operation is a module that can be discovered, inspected, and executed — via both Python API and CLI.
+While you can wrap boto3 calls in reusable functions, each one tends to have its own convention for parameters, error handling, and output format. Gravel standardizes this by providing a single framework where every operation follows the same pattern — and can be discovered, inspected, and executed via both Python API and CLI without manually importing each function.
 
 ---
 
@@ -69,8 +69,17 @@ These scripts are **not reusable, not discoverable, not shareable, and not consi
 
 ### Installation
 
+Gravel is still under development, it's not published in the Python's PyPI Index. To use gravel:
 ```bash
-pip install gravel
+#clone the repo
+$ git clone https://github.com/gravelcore/gravel.git
+$ cd gravel/
+
+#Initiate a virtual env
+$ python3 -m venv .venv && source .venv/bin/activate 
+
+#Install in development mode
+$ pip install -e .
 ```
 
 **Prerequisites:** Python 3.11+ and AWS credentials configured via `aws configure`, environment variables, or IAM role.
@@ -109,13 +118,11 @@ gravel --region ap-south-1 run ec2.describe_instances --json | jq '.data.instanc
 
 ### Use from Python
 
-```bash
-python -c "
+```python
 from gravel import Gravel
 g = Gravel(region='ap-south-1')
 r = g.execute('ec2.describe_instances', state='running')
 print(f'Found {r.data[\"total_count\"]} running instances')
-"
 ```
 
 ---
