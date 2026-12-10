@@ -65,30 +65,57 @@ These scripts are **not reusable, not discoverable, not shareable, and not consi
 
 ---
 
-## Architecture
+## Quick Start
 
+### Installation
+
+```bash
+pip install gravel
 ```
-Terminal / Python Script
-        │
-        ▼
-┌──────────────────┐
-│  Gravel (Public) │  ← region, profile, execute(), discover()
-└────────┬─────────┘
-         │
-┌────────▼─────────┐
-│  ExecutionEngine  │  ← validation, error handling, timing
-└────────┬─────────┘
-         │
-┌────────▼─────────┐
-│  Module Registry  │  ← discovers modules, stores metadata
-└────────┬─────────┘
-         │
-┌────────▼─────────┐
-│    AWSSession    │  ← boto3 client caching, credentials
-└────────┬─────────┘
-         │
-         ▼
-    AWS (via boto3)
+
+**Prerequisites:** Python 3.11+ and AWS credentials configured via `aws configure`, environment variables, or IAM role.
+
+### List available operations
+
+```bash
+gravel list
+```
+
+### Learn what a module does
+
+```bash
+gravel info ec2.describe_instances
+```
+
+Shows description, required IAM permissions, and all parameters with types and defaults.
+
+### Run a read-only operation
+
+```bash
+gravel --region ap-south-1 run ec2.describe_instances --param state=running
+```
+
+### Dry-run before mutating
+
+```bash
+gravel --region ap-south-1 run ec2.terminate_instances --dry-run --param instance_ids='["i-abc"]'
+```
+
+### JSON output for scripting
+
+```bash
+gravel --region ap-south-1 run ec2.describe_instances --json | jq '.data.instances[].instance_id'
+```
+
+### Use from Python
+
+```bash
+python -c "
+from gravel import Gravel
+g = Gravel(region='ap-south-1')
+r = g.execute('ec2.describe_instances', state='running')
+print(f'Found {r.data[\"total_count\"]} running instances')
+"
 ```
 
 ---
@@ -133,49 +160,175 @@ Terminal / Python Script
 
 ---
 
-## Quick Start
+## Writing Custom Modules
+
+Creating a custom AWS operation is three steps:
+
+### 1. Create a file anywhere under `gravel/modules/`
+
+```python
+# gravel/modules/ec2/checks/has_tag.py
+
+from gravel.core._base import Module
+from gravel.core._decorator import module
+
+
+@module(
+    name="ec2.has_tag",
+    description="Check if an EC2 instance has a specific tag",
+    permissions=["ec2:DescribeInstances"],
+    tags=["ec2", "checks"],
+)
+class HasTag(Module):
+    """Check if an EC2 instance has a given tag key=value.
+
+    Parameters:
+        instance_id: The EC2 instance ID to check.
+        tag_key: The tag key to look for.
+        tag_value: The expected tag value.
+    """
+
+    instance_id: str
+    tag_key: str
+    tag_value: str
+
+    def execute(self, ctx) -> dict:
+        ec2 = ctx.aws.client("ec2")
+        response = ec2.describe_instances(InstanceIds=[self.instance_id])
+
+        instance = response["Reservations"][0]["Instances"][0]
+        tags = {t["Key"]: t["Value"] for t in instance.get("Tags", [])}
+
+        actual_value = tags.get(self.tag_key)
+        return {
+            "instance_id": self.instance_id,
+            "tag_key": self.tag_key,
+            "expected": self.tag_value,
+            "actual": actual_value,
+            "has_match": actual_value == self.tag_value,
+        }
+```
+
+### 2. It's automatically discovered
 
 ```bash
-# Install
-pip install gravel
+gravel list              # → ec2.has_tag appears automatically
+gravel info ec2.has_tag  # → shows params, types, defaults
+```
 
-# List all modules
-gravel list
+### 3. Run it
 
-# Get module details
-gravel info ec2.describe_instances
+```bash
+gravel run ec2.has_tag \
+  --param instance_id=i-0abcd1234 \
+  --param tag_key=Environment \
+  --param tag_value=production
+```
 
-# Run a module (read-only)
-gravel --region ap-south-1 run ec2.describe_instances --param state=running
+Or from Python:
 
-# Dry-run before mutating
-gravel --region ap-south-1 run ec2.terminate_instances --dry-run --param instance_ids='["i-abc"]'
+```python
+result = g.execute("ec2.has_tag",
+    instance_id="i-0abcd1234",
+    tag_key="Environment",
+    tag_value="production",
+)
+print(result.data["has_match"])  # True or False
+```
 
-# JSON output for scripting
-gravel --region ap-south-1 run ec2.describe_instances --json | jq '.data.instances[].instance_id'
+### Features
 
-# Python API
-python -c "
-from gravel import Gravel
-g = Gravel(region='ap-south-1')
-r = g.execute('ec2.describe_instances', state='running')
-print(f'Found {r.data[\"total_count\"]} running instances')
-"
+- **Auto-discovery** — `gravel list` finds it immediately
+- **Self-documenting** — `gravel info` shows parameters, types, defaults, permissions
+- **Type validation** — Pydantic validates inputs automatically
+- **Structured errors** — Never raises; always returns `ExecutionResult`
+- **Dry-run support** — `ctx.dry_run` is always available
+- **CLI for free** — No CLI code needed; every module is a `gravel run` command
+- **Execution tracing** — Every call gets an execution ID and duration
+
+---
+
+## CLI Reference
+
+```bash
+gravel [OPTIONS] COMMAND [ARGS]...
+
+Global options:
+  --region TEXT     Default AWS region
+  --profile TEXT    Default AWS profile
+
+Commands:
+  list              List all registered modules
+  info <module>     Show detailed module information
+  run <module>      Execute a module
+```
+
+### `gravel list`
+
+```bash
+gravel list              # Table output
+gravel list --json       # JSON output for scripting
+```
+
+### `gravel info`
+
+```bash
+gravel info ec2.describe_instances       # Human-readable
+gravel info ec2.describe_instances --json # Machine-readable
+```
+
+### `gravel run`
+
+```bash
+gravel run <module_name> [OPTIONS]
+
+Options:
+  -p, --param KEY=VAL    Parameter (can be repeated)
+  --dry-run              Simulate without making changes
+  --region TEXT          AWS region override
+  --profile TEXT         AWS profile override
+  --json                 JSON output
 ```
 
 ---
 
-## Comparison: Raw boto3 vs Gravel
+## Credential Resolution
 
-| Aspect | Raw boto3 | Gravel |
-|---|---|---|
-| **Parameter validation** | You write it or it crashes at runtime | Pydantic checks types at module boundary |
-| **Error handling** | `try/except` every call | Built-in — always returns `ExecutionResult` |
-| **Logging** | You add it | Automatic per execution |
-| **Dry-run** | Manual flag in your code | Built-in `--dry-run` on every mutating module |
-| **Discoverability** | Read code or docs | `gravel list` + `gravel info` |
-| **Documentation** | Write separately | `gravel info` shows params, types, defaults, permissions |
-| **Sharing** | Copy-paste scripts | `pip install` + `gravel list` |
-| **Audit trail** | Nothing | Execution ID, module name, params, duration logged |
-| **Credentials** | Each script manages its own | Set once — `Gravel(region='...', profile='...')` |
-| **JSON output** | You write `json.dumps` | Built-in `--json` flag on all commands |
+Gravel delegates entirely to boto3's credential chain:
+
+1. **Environment variables** — `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`
+2. **`~/.aws/credentials`** — the `[default]` profile or a named profile
+3. **`~/.aws/config`** — region and credential settings
+4. **IAM role** — if running on EC2, ECS, or Lambda
+5. **SSO** — if configured via `aws configure sso`
+
+---
+
+## Contributing
+
+Contributions are welcome! Here's how to get started:
+
+```bash
+# Clone the repository
+git clone https://github.com/gravelcore/gravel.git
+cd gravel
+
+# Install in development mode
+pip install -e .
+
+# Run tests
+pytest
+```
+
+### Adding a new module
+
+1. Create a `.py` file under the appropriate category in `gravel/modules/`
+2. Use the `@module` decorator with a name, description, permissions, and tags
+3. Inherit from `Module`, declare typed parameters, implement `execute()`
+4. Submit a pull request
+
+---
+
+## License
+
+[MIT](https://github.com/gravelcore/gravel/blob/main/LICENSE) — see the LICENSE file for details.
