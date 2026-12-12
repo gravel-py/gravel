@@ -13,7 +13,7 @@
 
 ---
 
-## 📦 Installation
+##  Installation
 
 Gravel is not yet published in PyPI index. To use gravel:
 ```bash
@@ -32,7 +32,7 @@ $ pip install -e .
 
 ---
 
-## 🚀 Quick Start
+##  Quick Start
 
 ### List available operations
 
@@ -83,7 +83,7 @@ else:
 
 ---
 
-## ✨ Features
+##  Features
 
 | Feature | Description |
 |---|---|
